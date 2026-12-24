@@ -5,6 +5,9 @@
 #include <WiFi.h>
 #include <time.h>
 
+// Wi-Fi name and password. Copy secrets.example.h to secrets.h and fill it in.
+#include "secrets.h"
+
 // ============================================
 // DISPLAY CONFIGURATION
 // ============================================
@@ -65,8 +68,6 @@ int selectedItem = 0;
 bool inMenu = false;
 bool dashboardHome = true;
 
-const char* WIFI_SSID = "POCO C3";
-const char* WIFI_PASSWORD = "12345678";
 const long GMT_OFFSET_SEC = 19800;
 const int DAYLIGHT_OFFSET_SEC = 0;
 bool clockReady = false;
@@ -458,7 +459,7 @@ void showMenu() {
 
   for (int i = 0; i < MENU_COUNT; i++) {
 
-    display.setCursor(0, 16 + i * 12);
+    display.setCursor(0, 14 + i * 10);  // five rows must fit in 64 pixels
 
     display.print(i == selectedItem ? "> " : "  ");
     display.println(menuItems[i]);
@@ -545,7 +546,7 @@ void showTemperature() {
   display.println("Status: Monitoring");
 
   display.setCursor(0, 57);
-  display.println("BACK: Main Menu");
+  display.println("BACK: Dashboard");
 
   display.display();
 }
@@ -717,7 +718,7 @@ void showMotionDetector() {
     display.print(motionDetected ? "Movement detected" : "No movement detected");
   }
 
-  display.setCursor(0, 58);
+  display.setCursor(0, 57);
   display.print("BACK: Dashboard");
   display.display();
 }
@@ -742,14 +743,14 @@ void connectAndSyncClock() {
   }
 
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("\\nWi-Fi unavailable; starting offline.");
+    Serial.println("\nWi-Fi unavailable; starting offline.");
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
     return;
   }
 
   wifiConnected = true;
-  Serial.println("\\nWi-Fi connected!");
+  Serial.println("\nWi-Fi connected!");
   configTime(GMT_OFFSET_SEC, DAYLIGHT_OFFSET_SEC,
              "pool.ntp.org", "time.google.com");
 
@@ -769,7 +770,12 @@ void connectAndSyncClock() {
 
 void maintainWiFi() {
   if (WiFi.status() == WL_CONNECTED) {
-    wifiConnected = true;
+    if (!wifiConnected) {
+      // Also covers a hotspot that was off at power-up: start the time sync now.
+      wifiConnected = true;
+      configTime(GMT_OFFSET_SEC, DAYLIGHT_OFFSET_SEC,
+                 "pool.ntp.org", "time.google.com");
+    }
     if (!clockReady) {
       struct tm timeInfo;
       if (getLocalTime(&timeInfo, 10) && timeInfo.tm_year >= (2024 - 1900)) {
@@ -799,7 +805,7 @@ void showDashboard() {
 
   display.setCursor(0, 0);
   display.print("NEXUS // COMMAND");
-  display.setCursor(91, 0);
+  display.setCursor(104, 0);
   display.print(wifiConnected ? "NET+" : "NET-");
   display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
 
@@ -837,10 +843,10 @@ void showDashboard() {
   if (isnan(humidity)) display.print("--%");
   else { display.print(humidity, 0); display.print("%"); }
 
-  display.setCursor(0, 58);
+  display.setCursor(0, 57);
   display.print("SYS:");
   display.print(wifiConnected ? "ONLINE" : "OFFLINE");
-  display.setCursor(79, 58);
+  display.setCursor(79, 57);
   display.print("SEL:MENU");
   display.display();
 }
@@ -859,13 +865,15 @@ void showClock() {
   if (clockReady && getLocalTime(&timeInfo, 10)) {
     char timeString[16];
     char dateString[20];
-    strftime(timeString, sizeof(timeString), "%I:%M:%S %p", &timeInfo);
+    strftime(timeString, sizeof(timeString), "%I:%M:%S", &timeInfo);
     strftime(dateString, sizeof(dateString), "%d-%m-%Y", &timeInfo);
 
     display.setTextSize(2);
     display.setCursor(5, 20);
     display.print(timeString);
     display.setTextSize(1);
+    display.setCursor(106, 27);
+    display.print(timeInfo.tm_hour < 12 ? "AM" : "PM");
     display.setCursor(0, 44);
     display.print(daysOfWeek[timeInfo.tm_wday]);
     display.print("  ");
